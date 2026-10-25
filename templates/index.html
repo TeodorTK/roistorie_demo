@@ -1,0 +1,327 @@
+{% from "_icons.html" import icon %}
+{%- set NAV = [
+  ("home", "Acasă", "home"),
+  ("chapters", "Capitole", "book"),
+  ("games", "Jocuri", "gamepad"),
+  ("quizzes", "Quiz-uri", "trophy"),
+  ("achievements", "Realizări", "star"),
+  ("profile", "Profil", "user"),
+] -%}
+{%- set GAME_ICONS = {"puzzle": "puzzle", "quiz": "question", "diferente": "eye", "memorie": "brain"} -%}
+
+{%- macro chapter_card(c, i, large=False) -%}
+<article class="chapter-card{% if large %} chapter-card--large{% endif %}" style="--i: {{ i }}"
+         data-chapter="{{ c.id }}" data-era="{{ c.era }}" data-progress="{{ c.progress }}"
+         role="button" tabindex="0" aria-label="{{ c.title }}, {{ c.dates }}">
+  <div class="chapter-card__media">
+    <img src="{{ c.image }}" alt="" loading="lazy" decoding="async">
+    <span class="chapter-card__num">{{ c.id }}</span>
+  </div>
+  <div class="chapter-card__body">
+    <h3>{{ c.title }}</h3>
+    <p class="chapter-card__dates">({{ c.dates }})</p>
+    {% if large %}<p class="chapter-card__summary">{{ c.summary }}</p>{% endif %}
+  </div>
+  <div class="chapter-card__status" data-status></div>
+</article>
+{%- endmacro -%}
+
+{%- macro game_card(g, i) -%}
+<article class="game-card" style="--i: {{ i }}">
+  <div class="game-card__media">
+    <img src="{{ url_for('static', filename='img/game-' ~ g.id ~ '.webp') }}" alt="" loading="lazy" decoding="async">
+    <span class="chip">{{ icon(GAME_ICONS[g.id], "icon icon--xs") }}{{ g.tag }}</span>
+  </div>
+  <div class="game-card__body">
+    <h3>{{ g.title }}</h3>
+    <p>{{ g.description }}</p>
+    <div class="game-card__foot">
+      <button class="btn-gold" type="button" data-game="{{ g.id }}" data-title="{{ g.title }}">
+        {{ g.cta }} {{ icon("chevron", "icon icon--sm") }}
+      </button>
+      <span class="game-card__players">{{ icon("users", "icon icon--xs") }}{{ "{:,}".format(g.players).replace(",", ".") }}</span>
+    </div>
+  </div>
+</article>
+{%- endmacro -%}
+
+{%- macro pills(target) -%}
+<div class="pills" role="tablist" aria-label="Filtrează după perioadă" data-target="{{ target }}">
+  <span class="pills__indicator" aria-hidden="true"></span>
+  {% for era in eras %}
+  <button class="pill{% if loop.first %} is-active{% endif %}" type="button" role="tab"
+          aria-selected="{{ 'true' if loop.first else 'false' }}" data-filter="{{ era.id }}">{{ era.label }}</button>
+  {% endfor %}
+</div>
+{%- endmacro -%}
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Istoria României</title>
+  <meta name="description" content="O călătorie fascinantă prin istoria României: lecții interactive, jocuri și quiz-uri.">
+  <meta name="theme-color" content="#f8ead2">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.png') }}" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500&family=Great+Vibes&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <!-- Ambient background: a blurred copy of the hero landscape plus drifting light orbs -->
+  <div class="ambient" aria-hidden="true">
+    <div class="ambient__image"></div>
+    <span class="orb orb--1"></span><span class="orb orb--2"></span><span class="orb orb--3"></span><span class="orb orb--4"></span>
+  </div>
+
+  <div class="app">
+    <!-- ================= Sidebar ================= -->
+    <aside class="sidebar glass" aria-label="Navigare principală">
+      <a class="brand" href="#home" data-view="home">
+        <img class="brand__logo" src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="88" height="88">
+        <span class="brand__name">Istoria<br>României</span>
+        <span class="brand__tagline">Descoperă. Învață. Fii parte din poveste.</span>
+      </a>
+
+      <nav class="nav">
+        {% for view, label, ic in NAV %}
+        <a class="nav__item{% if loop.first %} is-active{% endif %}" href="#{{ view }}" data-view="{{ view }}">
+          {{ icon(ic) }}<span>{{ label }}</span>
+        </a>
+        {% endfor %}
+      </nav>
+
+      <figure class="sidebar__quote">
+        <blockquote>„Un popor care își cunoaște istoria își construiește viitorul.”</blockquote>
+        <span class="tricolor" aria-hidden="true"><i></i><i></i><i></i></span>
+      </figure>
+    </aside>
+
+    <!-- ================= Main ================= -->
+    <main class="main" id="main">
+      <header class="topbar">
+        <a class="topbar__brand" href="#home" data-view="home">
+          <img src="{{ url_for('static', filename='img/logo.png') }}" alt="" width="40" height="40"><span>Istoria României</span>
+        </a>
+
+        <div class="search glass glass--pill" role="search">
+          <button class="search__toggle" type="button" aria-label="Caută">{{ icon("search") }}</button>
+          <input class="search__input" type="search" placeholder="Caută capitole, domnitori, jocuri…" aria-label="Caută în aplicație" autocomplete="off">
+          <div class="search__results popover glass" role="listbox" hidden></div>
+        </div>
+
+        <div class="notif">
+          <button class="icon-btn glass glass--pill" type="button" aria-label="Notificări" aria-expanded="false" data-notif-toggle>
+            {{ icon("bell") }}<span class="icon-btn__dot" aria-hidden="true">{{ notifications|length }}</span>
+          </button>
+          <div class="notif__panel popover glass" hidden>
+            <p class="popover__title">Notificări</p>
+            <ul>
+              {% for n in notifications %}
+              <li><span class="notif__icon">{{ icon("sparkle", "icon icon--sm") }}</span>
+                <div><strong>{{ n.title }}</strong><p>{{ n.text }}</p><small>{{ n.time }}</small></div></li>
+              {% endfor %}
+            </ul>
+          </div>
+        </div>
+
+        <a class="profile-chip glass glass--pill" href="#profile" data-view="profile">
+          <img src="/art/avatar.svg" alt="" width="40" height="40">
+          <span class="profile-chip__text"><strong>{{ user.name }}</strong><small>{{ user.bio }}</small></span>
+        </a>
+      </header>
+
+      <!-- ============ HOME ============ -->
+      <section class="view is-active" data-panel="home" aria-labelledby="home-title">
+        <div class="hero">
+          <div class="hero__copy">
+            <h1 id="home-title">O călătorie fascinantă prin istoria României</h1>
+            <p class="hero__lead">De la daci și romani, până la epoca modernă și România de azi — descoperă povestea unui popor curajos, prin lecții interactive, jocuri și quiz-uri.</p>
+
+            <button class="progress-card glass" type="button" data-chapter="{{ user.current_chapter }}">
+              <span class="progress-card__icon">{{ icon("book") }}</span>
+              <span class="progress-card__main">
+                <span class="progress-card__row">
+                  <span class="progress-card__label">Progresul tău de lectură</span>
+                  <span class="progress-card__meta">Capitolul {{ user.current_chapter }} din {{ total_chapters }} {{ icon("chevron", "icon icon--sm") }}</span>
+                </span>
+                <strong class="progress-card__value" data-reading-value>{{ user.reading_progress }}%</strong>
+                <span class="progress" data-reading style="--value: {{ user.reading_progress }}%"><span class="progress__fill"></span></span>
+              </span>
+            </button>
+          </div>
+
+          <div class="hero__art">
+            <div class="hero__frame"><img src="{{ url_for('static', filename='img/hero.webp') }}" alt="Castel românesc în lumina apusului, printre munți și păduri" width="1489" height="1056" fetchpriority="high"></div>
+            <div class="hero__badge glass glass--pill">
+              <span class="flag-dot" aria-hidden="true"></span>
+              <span><strong>România</strong><small>Munți, castele și legende</small></span>
+            </div>
+          </div>
+        </div>
+
+        <section class="panel glass" aria-labelledby="chapters-title">
+          <header class="panel__head">
+            <div>
+              <h2 id="chapters-title">Capitole cronologice</h2>
+              <p>Explorează principalele perioade ale istoriei României</p>
+            </div>
+            {{ pills("#home-chapters") }}
+          </header>
+          <div class="chapter-track" id="home-chapters">
+            {% for c in chapters %}{{ chapter_card(c, loop.index0) }}{% endfor %}
+          </div>
+        </section>
+
+        <section class="panel glass" aria-labelledby="games-title">
+          <header class="panel__head">
+            <div>
+              <h2 id="games-title">Jocuri și provocări</h2>
+              <p>Învață prin distracție! Alege un joc și testează-ți cunoștințele!</p>
+            </div>
+            <a class="ghost-btn glass glass--pill" href="#games" data-view="games">Vezi toate {{ icon("chevron", "icon icon--sm") }}</a>
+          </header>
+          <div class="game-grid">
+            {% for g in games %}{{ game_card(g, loop.index0) }}{% endfor %}
+          </div>
+        </section>
+      </section>
+
+      <!-- ============ CHAPTERS ============ -->
+      <section class="view" data-panel="chapters" aria-labelledby="v-chapters" hidden>
+        <div class="view-head">
+          <span class="view-head__icon">{{ icon("book") }}</span>
+          <div><h1 id="v-chapters">Capitole</h1><p>Șase perioade, peste două milenii și jumătate de istorie.</p></div>
+        </div>
+        <section class="panel glass">
+          <header class="panel__head">
+            <div><h2>Toate capitolele</h2><p>Atinge un capitol pentru a citi rezumatul.</p></div>
+            {{ pills("#all-chapters") }}
+          </header>
+          <div class="chapter-grid" id="all-chapters">
+            {% for c in chapters %}{{ chapter_card(c, loop.index0, large=True) }}{% endfor %}
+          </div>
+        </section>
+      </section>
+
+      <!-- ============ GAMES ============ -->
+      <section class="view" data-panel="games" aria-labelledby="v-games" hidden>
+        <div class="view-head">
+          <span class="view-head__icon">{{ icon("gamepad") }}</span>
+          <div><h1 id="v-games">Jocuri</h1><p>Provocări scurte care fixează ce ai învățat.</p></div>
+        </div>
+        <section class="panel glass">
+          <div class="game-grid">
+            {% for g in games %}{{ game_card(g, loop.index0) }}{% endfor %}
+          </div>
+        </section>
+      </section>
+
+      <!-- ============ QUIZZES ============ -->
+      <section class="view" data-panel="quizzes" aria-labelledby="v-quizzes" hidden>
+        <div class="view-head">
+          <span class="view-head__icon">{{ icon("trophy") }}</span>
+          <div><h1 id="v-quizzes">Quiz-uri</h1><p>Cinci întrebări rapide din toate epocile.</p></div>
+        </div>
+        <section class="panel glass quiz" aria-live="polite">
+          <div class="quiz__loading">Se încarcă întrebările…</div>
+        </section>
+      </section>
+
+      <!-- ============ ACHIEVEMENTS ============ -->
+      <section class="view" data-panel="achievements" aria-labelledby="v-achievements" hidden>
+        <div class="view-head">
+          <span class="view-head__icon">{{ icon("star") }}</span>
+          <div><h1 id="v-achievements">Realizări</h1><p>Insignele tale de explorator al istoriei.</p></div>
+        </div>
+        <div class="stats">
+          <div class="stat glass"><span class="stat__icon">{{ icon("flame") }}</span><strong>{{ user.streak_days }} zile</strong><small>Serie activă</small></div>
+          <div class="stat glass"><span class="stat__icon">{{ icon("star") }}</span><strong>{{ achievements|selectattr("unlocked")|list|length }} / {{ achievements|length }}</strong><small>Insigne obținute</small></div>
+          <div class="stat glass"><span class="stat__icon">{{ icon("sparkle") }}</span><strong>{{ "{:,}".format(user.xp).replace(",", ".") }} XP</strong><small>Experiență totală</small></div>
+        </div>
+        <section class="panel glass">
+          <header class="panel__head"><div><h2>Insigne</h2><p>Termină capitole și jocuri pentru a debloca restul.</p></div></header>
+          <div class="badge-grid">
+            {% for a in achievements %}
+            <div class="badge{% if not a.unlocked %} is-locked{% endif %}" style="--i: {{ loop.index0 }}">
+              <span class="badge__medal">{{ icon(a.icon) }}{% if not a.unlocked %}<span class="badge__lock">{{ icon("lock", "icon icon--xs") }}</span>{% endif %}</span>
+              <strong>{{ a.title }}</strong><small>{{ a.description }}</small>
+            </div>
+            {% endfor %}
+          </div>
+        </section>
+      </section>
+
+      <!-- ============ PROFILE ============ -->
+      <section class="view" data-panel="profile" aria-labelledby="v-profile" hidden>
+        <div class="view-head">
+          <span class="view-head__icon">{{ icon("user") }}</span>
+          <div><h1 id="v-profile">Profil</h1><p>Contul tău și preferințele de învățare.</p></div>
+        </div>
+        <div class="profile-grid">
+          <section class="panel glass profile-card">
+            <img class="profile-card__avatar" src="/art/avatar.svg" alt="" width="112" height="112">
+            <h2>{{ user.name }}</h2>
+            <p class="profile-card__bio"><span class="flag-dot" aria-hidden="true"></span>{{ user.bio }}</p>
+            <div class="profile-card__level">
+              <span>Nivelul {{ user.level }} · Explorator</span>
+              <span>{{ "{:,}".format(user.xp).replace(",", ".") }} / {{ "{:,}".format(user.xp_next).replace(",", ".") }} XP</span>
+            </div>
+            <span class="progress" style="--value: {{ (user.xp / user.xp_next * 100)|round|int }}%"><span class="progress__fill"></span></span>
+          </section>
+          <section class="panel glass">
+            <header class="panel__head"><div><h2>Preferințe</h2><p>Setări demonstrative, salvate doar în această sesiune.</p></div></header>
+            <ul class="settings">
+              <li><span><strong>Mementouri zilnice</strong><small>O lecție scurtă în fiecare seară</small></span><label class="switch"><input type="checkbox" checked><span></span></label></li>
+              <li><span><strong>Efecte sonore</strong><small>Sunete la răspunsuri corecte</small></span><label class="switch"><input type="checkbox"><span></span></label></li>
+              <li><span><strong>Mod lectură relaxată</strong><small>Text mai mare și animații reduse</small></span><label class="switch"><input type="checkbox"><span></span></label></li>
+            </ul>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- ================= Footer banner ================= -->
+    <footer class="banner glass">
+      <div class="banner__art"><img src="{{ url_for('static', filename='img/arc-de-triumf.webp') }}" alt="Arcul de Triumf din București" loading="lazy" width="1200" height="554"></div>
+      <blockquote class="banner__quote">„Istoria nu este doar un trecut,<br>ci o punte între generații.”</blockquote>
+      <div class="banner__art banner__art--end"><img src="{{ url_for('static', filename='img/romania-banner.webp') }}" alt="România, peste munți și păduri în ceață" loading="lazy" width="1624" height="468"></div>
+    </footer>
+  </div>
+
+  <!-- ================= Mobile bottom navigation ================= -->
+  <nav class="bottom-nav glass" aria-label="Navigare">
+    <span class="bottom-nav__indicator" aria-hidden="true"></span>
+    {% for view, label, ic in NAV %}
+    <a class="bottom-nav__item{% if loop.first %} is-active{% endif %}" href="#{{ view }}" data-view="{{ view }}">{{ icon(ic) }}<span>{{ label }}</span></a>
+    {% endfor %}
+  </nav>
+
+  <!-- ================= Chapter modal ================= -->
+  <div class="modal" hidden>
+    <div class="modal__scrim" data-close></div>
+    <div class="modal__dialog glass" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal__close icon-btn glass glass--pill" type="button" aria-label="Închide" data-close>{{ icon("close") }}</button>
+      <div class="modal__media"><img alt="" data-m="image"><span class="chapter-card__num" data-m="num"></span></div>
+      <div class="modal__content">
+        <p class="modal__eyebrow" data-m="eyebrow"></p>
+        <h2 id="modal-title" data-m="title"></h2>
+        <p class="modal__dates" data-m="dates"></p>
+        <div class="modal__progress"><span class="progress" data-m="progress"><span class="progress__fill"></span></span><small data-m="progressLabel"></small></div>
+        <div class="modal__body" data-m="body"></div>
+        <ul class="modal__facts" data-m="facts"></ul>
+        <div class="modal__actions">
+          <button class="btn-gold" type="button" data-m="complete">{{ icon("check", "icon icon--sm") }} Marchează ca citit</button>
+          <button class="ghost-btn glass glass--pill" type="button" data-close>Închide</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast glass glass--pill" role="status" aria-live="polite" hidden></div>
+
+  <template id="tpl-icon-check">{{ icon("check", "icon icon--sm") }}</template>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</body>
+</html>
