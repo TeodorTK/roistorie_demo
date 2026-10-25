@@ -13,6 +13,18 @@ python3 -m venv .venv
 
 Open http://127.0.0.1:5050 (port 5000 is taken by AirPlay on macOS; override with `PORT=...`).
 
+## Deploy (VPS)
+
+Same pattern as the other apps on `46.225.226.107`: Docker on the shared `proxy` network, Caddy from `/opt/COC_statistic` for HTTPS.
+
+```bash
+chmod +x deploy/publish.sh
+./deploy/publish.sh --setup   # first time (creates /opt/roistorie + Caddy block)
+./deploy/publish.sh           # later updates
+```
+
+Live: https://roistorie.duckdns.org
+
 ## Layout
 
 | Path | What it is |

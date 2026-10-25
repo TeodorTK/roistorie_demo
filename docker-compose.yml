@@ -1,0 +1,20 @@
+# RoIstorie demo — în spatele Caddy-ului din /opt/COC_statistic (rețeaua "proxy")
+
+services:
+  app:
+    build: .
+    image: roistorie-demo:latest
+    container_name: roistorie-app
+    restart: unless-stopped
+    environment:
+      PORT: "8000"
+      WEB_CONCURRENCY: "2"
+    networks:
+      - proxy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+networks:
+  proxy:
+    external: true
